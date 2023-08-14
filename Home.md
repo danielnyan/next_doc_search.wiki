@@ -47,7 +47,7 @@ const follow_up_prompt = "Recommend me three short follow-up questions. The ques
 const response_2 = await openai.createChatCompletion({
   model: 'gpt-3.5-turbo',
   messages:[ {"role": "system", "content": prompt},{"role": "user", "content": sanitizedQuery}, 
-             {"role": "assistant", "content": output_message},{"role":"system", "content":follow_up_prompt]
+             {"role": "assistant", "content": output_message},{"role":"system", "content":follow_up_prompt}]
 })
 const data_2 = await response_test.json()
 
@@ -59,6 +59,21 @@ const follow_up_questions = follow_up_questions_raw.split(/\r?\n/)
 ## Querying from the vector datastore
 The following code queries the database to obtain the closest documents to the query
 ```ts
+const embeddingResponse = await openai.createEmbedding({
+      model: 'text-embedding-ada-002',
+      input: sanitizedQuery.replaceAll('\n', ' '),
+    })
+
+    if (embeddingResponse.status !== 200) {
+      await supabaseClient.from("queries").insert({timestamp: timestamp, query: query, 
+                                                   error:`Failed to create embedding: ${JSON.stringify(embeddingResponse)}`})
+      throw new ApplicationError('Failed to create embedding for question', embeddingResponse)
+    }
+
+    const {
+      data: [{ embedding }],
+    }: CreateEmbeddingResponse = await embeddingResponse.json()
+
 const { error: matchError, data: pageSections } = await supabaseClient.rpc(
   'match_page_sections',
   {
